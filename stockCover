@@ -1,0 +1,1365 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>股票补仓日内做T成本计算器</title>
+<style>
+  :root {
+    --bg: #f1f5f9;
+    --card: #ffffff;
+    --border: #e2e8f0;
+    --text-main: #0f172a;
+    --text-sub: #475569;
+    --text-muted: #94a3b8;
+    --primary: #2563eb;
+    --primary-hover: #1d4ed8;
+    --primary-soft: #eff6ff;
+    --red: #dc2626;
+    --green: #16a34a;
+    --amber: #d97706;
+    --amber-soft: #fffbeb;
+    --shadow: 0 2px 12px rgba(15, 23, 42, 0.06);
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+    background-color: var(--bg);
+    color: var(--text-main);
+    line-height: 1.45;
+    padding: 14px 12px 36px;
+  }
+
+  /* 严格锁定最大宽度 640px */
+  .container {
+    width: 100%;
+    max-width: 640px;
+    margin: 0 auto;
+  }
+
+  header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+
+  .title-block h1 {
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    color: var(--text-main);
+  }
+
+  .title-block p {
+    font-size: 11px;
+    color: var(--text-sub);
+    margin-top: 2px;
+  }
+
+  .mode-tabs {
+    display: inline-flex;
+    background: #e2e8f0;
+    padding: 3px;
+    border-radius: 8px;
+    gap: 2px;
+    flex-shrink: 0;
+  }
+
+  .mode-tab {
+    border: none;
+    background: transparent;
+    padding: 6px 9px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-sub);
+    cursor: pointer;
+    transition: all 0.15s ease;
+    white-space: nowrap;
+  }
+
+  .mode-tab.active {
+    background: var(--card);
+    color: var(--primary);
+    box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08);
+  }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px 16px;
+    box-shadow: var(--shadow);
+    margin-bottom: 12px;
+  }
+
+  .card-title {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text-main);
+    margin-bottom: 11px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .card-title span.badge {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--primary-soft);
+    color: var(--primary);
+  }
+
+  .grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+  }
+
+  .grid-2 {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+  }
+
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .field label {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-sub);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .field label small {
+    font-weight: 400;
+    color: var(--text-muted);
+    font-size: 10px;
+  }
+
+  .input-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+  }
+
+  .input-wrap input {
+    width: 100%;
+    padding: 7px 26px 7px 9px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-main);
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+    border-radius: 7px;
+    outline: none;
+  }
+
+  .input-wrap input:focus {
+    background: #ffffff;
+    border-color: var(--primary);
+    box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.12);
+  }
+
+  .input-wrap .unit {
+    position: absolute;
+    right: 8px;
+    font-size: 11px;
+    color: var(--text-muted);
+    pointer-events: none;
+  }
+
+  .fee-bar {
+    margin-top: 11px;
+    padding-top: 9px;
+    border-top: 1px dashed var(--border);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 14px;
+    font-size: 11px;
+    color: var(--text-sub);
+  }
+
+  .fee-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .fee-item input[type="number"] {
+    width: 48px;
+    padding: 2px 4px;
+    border: 1px solid #cbd5e1;
+    border-radius: 5px;
+    font-size: 11px;
+    font-weight: 600;
+    text-align: center;
+  }
+
+  .fee-item input[type="checkbox"] {
+    width: 13px;
+    height: 13px;
+    accent-color: var(--primary);
+    cursor: pointer;
+  }
+
+  .pill-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+  }
+
+  .pill-btn {
+    padding: 5px 10px;
+    border-radius: 6px;
+    border: 1px solid #cbd5e1;
+    background: #f8fafc;
+    color: var(--text-sub);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  .pill-btn:hover {
+    border-color: var(--primary);
+    color: var(--primary);
+  }
+
+  .pill-btn.active {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: #ffffff;
+  }
+
+  .custom-ratio-box {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    padding: 2px 7px;
+    font-size: 11px;
+  }
+
+  .custom-ratio-box input {
+    width: 30px;
+    padding: 2px;
+    border: 1px solid #cbd5e1;
+    border-radius: 4px;
+    text-align: center;
+    font-weight: 700;
+    font-size: 11px;
+  }
+
+  /* 640px 宽度下指标卡片采用 2x2 网格 */
+  .metrics-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+
+  .metric-box {
+    background: #f8fafc;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 10px 12px;
+  }
+
+  .metric-box.highlight {
+    background: var(--primary-soft);
+    border-color: #bfdbfe;
+  }
+
+  .metric-label {
+    font-size: 11px;
+    color: var(--text-sub);
+    margin-bottom: 3px;
+  }
+
+  .metric-value {
+    font-size: 18px;
+    font-weight: 800;
+    color: var(--text-main);
+    letter-spacing: -0.02em;
+  }
+
+  .metric-box.highlight .metric-value {
+    color: var(--primary);
+  }
+
+  .metric-sub {
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-top: 2px;
+  }
+
+  .text-red { color: var(--red) !important; }
+  .text-green { color: var(--green) !important; }
+  .text-amber { color: var(--amber) !important; }
+
+  /* 紧凑价格标尺 */
+  .ruler-wrap {
+    margin: 12px 0;
+    padding: 11px 12px;
+    background: #f8fafc;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+  }
+
+  .ruler-header {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-sub);
+    margin-bottom: 24px;
+  }
+
+  .ruler-track {
+    position: relative;
+    height: 9px;
+    background: #e2e8f0;
+    border-radius: 999px;
+    margin: 6px 14px 20px;
+  }
+
+  .ruler-fill {
+    position: absolute;
+    top: 0;
+    height: 100%;
+    background: linear-gradient(90deg, #3b82f6, #10b981);
+    border-radius: 999px;
+    transition: all 0.25s ease;
+  }
+
+  .marker {
+    position: absolute;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    transition: left 0.25s ease;
+  }
+
+  .marker-dot {
+    width: 13px;
+    height: 13px;
+    border-radius: 50%;
+    border: 2px solid #fff;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.25);
+  }
+
+  .marker-top {
+    position: absolute;
+    bottom: 17px;
+    white-space: nowrap;
+    font-size: 10px;
+    font-weight: 700;
+    padding: 1px 5px;
+    border-radius: 4px;
+    background: #fff;
+    border: 1px solid var(--border);
+  }
+
+  .marker-bottom {
+    position: absolute;
+    top: 16px;
+    white-space: nowrap;
+    font-size: 10px;
+    color: var(--text-sub);
+  }
+
+  /* 紧凑表格 */
+  .table-wrap {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+    text-align: right;
+  }
+
+  th {
+    background: #f1f5f9;
+    color: var(--text-sub);
+    font-weight: 600;
+    padding: 8px 6px;
+    border-bottom: 1px solid var(--border);
+    font-size: 11px;
+  }
+
+  th:first-child, td:first-child {
+    text-align: left;
+    padding-left: 8px;
+  }
+
+  td:last-child, th:last-child {
+    padding-right: 8px;
+  }
+
+  td {
+    padding: 8px 6px;
+    border-bottom: 1px solid var(--border);
+    color: var(--text-main);
+  }
+
+  tr:last-child td {
+    border-bottom: none;
+  }
+
+  tr.total-row {
+    background: #f8fafc;
+    font-weight: 700;
+  }
+
+  .table-input {
+    width: 60px;
+    padding: 3px 4px;
+    border: 1px solid #cbd5e1;
+    border-radius: 5px;
+    font-size: 12px;
+    font-weight: 600;
+    text-align: right;
+    background: #fff;
+  }
+
+  .table-input:focus {
+    outline: none;
+    border-color: var(--primary);
+  }
+
+  .tier-tag {
+    display: inline-block;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: 600;
+    background: var(--primary-soft);
+    color: var(--primary);
+  }
+
+  .slider-row {
+    margin-bottom: 12px;
+  }
+
+  .slider-row input[type="range"] {
+    width: 100%;
+    accent-color: var(--primary);
+    cursor: pointer;
+    margin-top: 6px;
+  }
+
+  .reverse-box {
+    background: #f8fafc;
+    border: 1px dashed #cbd5e1;
+    border-radius: 8px;
+    padding: 9px 12px;
+    margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    font-size: 12px;
+  }
+
+  .reverse-box input {
+    width: 82px;
+    padding: 4px 6px;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 700;
+    text-align: right;
+    background: #fff;
+  }
+
+  .t-flow-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: #f8fafc;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 12px;
+    margin-bottom: 12px;
+    font-size: 12px;
+  }
+
+  .t-flow-steps {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 600;
+  }
+
+  .step-badge {
+    padding: 2px 7px;
+    border-radius: 5px;
+    font-size: 11px;
+  }
+
+  .step-buy { background: #dbeafe; color: #1d4ed8; }
+  .step-sell { background: #fee2e2; color: #b91c1c; }
+
+  .note-box {
+    margin-top: 10px;
+    padding: 8px 11px;
+    border-radius: 7px;
+    background: var(--amber-soft);
+    border: 1px solid #fde68a;
+    color: #92400e;
+    font-size: 11px;
+  }
+
+  .hidden {
+    display: none !important;
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <header>
+    <div class="title-block">
+      <h1>股票补仓 & 做T计算器</h1>
+      <p>640px 紧凑版 · 金字塔 / 一次性补仓 / 正T与倒T</p>
+    </div>
+    <div class="mode-tabs">
+      <button class="mode-tab active" data-tab="pyramid" onclick="switchTab('pyramid')">金字塔补仓</button>
+      <button class="mode-tab" data-tab="lumpsum" onclick="switchTab('lumpsum')">一次性补仓</button>
+      <button class="mode-tab" data-tab="daytrade" onclick="switchTab('daytrade')">日内做T</button>
+    </div>
+  </header>
+
+  <!-- 1. 当前底仓与交易税费参数（三模式共用） -->
+  <div class="card">
+    <div class="card-title">
+      <span>1. 当前底仓与税费设置</span>
+      <span class="badge" id="baseSummaryBadge">底仓: 5,303.2元 · 浮亏: -623.2元</span>
+    </div>
+    <div class="grid-3">
+      <div class="field">
+        <label>持仓成本 <small>元/股</small></label>
+        <div class="input-wrap">
+          <input type="number" id="baseCost" value="6.629" step="0.001" min="0.001">
+          <span class="unit">元</span>
+        </div>
+      </div>
+      <div class="field">
+        <label>持仓股数 <small>整百股</small></label>
+        <div class="input-wrap">
+          <input type="number" id="baseShares" value="800" step="100" min="0">
+          <span class="unit">股</span>
+        </div>
+      </div>
+      <div class="field">
+        <label>当前现价 <small>基准价</small></label>
+        <div class="input-wrap">
+          <input type="number" id="currentPrice" value="5.85" step="0.01" min="0.01">
+          <span class="unit">元</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="fee-bar">
+      <div class="fee-item">
+        <span>佣金: 万</span>
+        <input type="number" id="commRate" value="2.5" step="0.1" min="0">
+      </div>
+      <div class="fee-item">
+        <input type="checkbox" id="min5Check" checked>
+        <label for="min5Check" style="cursor:pointer;">最低5元限制</label>
+      </div>
+      <div class="fee-item">
+        <span>印花税: 千</span>
+        <input type="number" id="stampRate" value="0.5" step="0.1" min="0">
+      </div>
+      <div class="fee-item">
+        <span>过户费: 万</span>
+        <input type="number" id="transferRate" value="0.1" step="0.05" min="0">
+      </div>
+    </div>
+  </div>
+
+  <!-- 模式一：金字塔分批补仓 -->
+  <div id="pyramidSection">
+    <div class="card">
+      <div class="card-title">
+        <span>2. 金字塔分批补仓配置</span>
+        <button class="pill-btn" onclick="resetPyramidPrices()" style="padding:3px 8px;font-size:11px;">重置各档价格</button>
+      </div>
+
+      <div class="grid-2" style="margin-bottom: 10px;">
+        <div class="field">
+          <label>补仓总预算 <small>可用资金上限</small></label>
+          <div class="input-wrap">
+            <input type="number" id="totalBudget" value="3600" step="100" min="100">
+            <span class="unit">元</span>
+          </div>
+        </div>
+        <div class="field">
+          <label>每档下跌梯度 <small>默认 4.3%</small></label>
+          <div class="input-wrap">
+            <input type="number" id="stepDrop" value="4.3" step="0.1" min="0.5" max="20">
+            <span class="unit">%</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="field" style="margin-bottom: 14px;">
+        <label>金字塔仓位比例 <small>越跌买越多</small></label>
+        <div class="pill-group" id="ratioGroup">
+          <button class="pill-btn active" data-ratio="1,2,3" onclick="setRatio('1,2,3', this)">1:2:3</button>
+          <button class="pill-btn" data-ratio="1,2,4" onclick="setRatio('1,2,4', this)">1:2:4</button>
+          <button class="pill-btn" data-ratio="1,3,5" onclick="setRatio('1,3,5', this)">1:3:5</button>
+          <button class="pill-btn" data-ratio="1,1,1" onclick="setRatio('1,1,1', this)">1:1:1</button>
+          <div class="custom-ratio-box">
+            <span>自定义:</span>
+            <input type="number" id="r1" value="1" min="1" max="20" oninput="applyCustomRatio()">:
+            <input type="number" id="r2" value="2" min="1" max="20" oninput="applyCustomRatio()">:
+            <input type="number" id="r3" value="3" min="1" max="20" oninput="applyCustomRatio()">
+          </div>
+        </div>
+      </div>
+
+      <div class="metrics-grid">
+        <div class="metric-box highlight">
+          <div class="metric-label">全部成交后最终成本</div>
+          <div class="metric-value" id="pFinalCost">6.165 元</div>
+          <div class="metric-sub" id="pCostDrop">较原成本降 0.464 元/股</div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-label">补仓股数 / 成交总股数</div>
+          <div class="metric-value" id="pTotalShares">600 / 1,400 股</div>
+          <div class="metric-sub" id="pBudgetUsed">已用 3,328 元 · 剩 272 元</div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-label">从末档回本所需涨幅</div>
+          <div class="metric-value text-red" id="pBreakevenLast">+15.02%</div>
+          <div class="metric-sub" id="pBreakevenCurr">从现价回本需涨 +5.39%</div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-label">累计手续费（含最低5元）</div>
+          <div class="metric-value" id="pTotalFee">15.03 元</div>
+          <div class="metric-sub" id="pFeeImpact">均摊影响成本 +0.011 元</div>
+        </div>
+      </div>
+
+      <div class="ruler-wrap">
+        <div class="ruler-header">
+          <span>持仓成本下移对比</span>
+          <span id="rulerStatusText">6.629 → 6.165 元</span>
+        </div>
+        <div class="ruler-track">
+          <div class="ruler-fill" id="rulerFill" style="left: 15%; width: 55%;"></div>
+          <div class="marker" id="markerCurr" style="left: 25%;">
+            <div class="marker-top" style="color:#2563eb;">现 <span id="mCurrVal">5.85</span></div>
+            <div class="marker-dot" style="background:#2563eb;"></div>
+            <div class="marker-bottom">基准价</div>
+          </div>
+          <div class="marker" id="markerNew" style="left: 55%;">
+            <div class="marker-top" style="color:#16a34a;">新 <span id="mNewVal">6.165</span></div>
+            <div class="marker-dot" style="background:#16a34a;"></div>
+            <div class="marker-bottom">新成本</div>
+          </div>
+          <div class="marker" id="markerOld" style="left: 90%;">
+            <div class="marker-top" style="color:#dc2626;">原 <span id="mOldVal">6.629</span></div>
+            <div class="marker-dot" style="background:#dc2626;"></div>
+            <div class="marker-bottom">原成本</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>档位</th>
+              <th>挂单价(改)</th>
+              <th>跌幅</th>
+              <th>股数(改)</th>
+              <th>投入(含费)</th>
+              <th>总股数</th>
+              <th>新成本</th>
+              <th>回本涨</th>
+            </tr>
+          </thead>
+          <tbody id="tierTableBody"></tbody>
+        </table>
+      </div>
+
+      <div class="note-box">
+        💡 表格中的「挂单价」与「股数」均可直接点击修改，修改后上方最终成本实时更新。
+      </div>
+    </div>
+  </div>
+
+  <!-- 模式二：一次性补仓 -->
+  <div id="lumpsumSection" class="hidden">
+    <div class="card">
+      <div class="card-title">
+        <span>2. 一次性补仓配置</span>
+        <div class="pill-group">
+          <button class="pill-btn" onclick="setLumpMultiplier(1)">1倍仓</button>
+          <button class="pill-btn" onclick="setLumpMultiplier(2)">2倍仓</button>
+          <button class="pill-btn" onclick="setLumpMultiplier(3)">3倍仓</button>
+          <button class="pill-btn" onclick="setLumpBudgetMax()">预算全仓</button>
+        </div>
+      </div>
+
+      <div class="grid-2" style="margin-bottom: 10px;">
+        <div class="field">
+          <label>计划补仓价格 <small>默认同步现价</small></label>
+          <div class="input-wrap">
+            <input type="number" id="lumpPrice" value="5.85" step="0.01" min="0.01">
+            <span class="unit">元</span>
+          </div>
+        </div>
+        <div class="field">
+          <label>计划补仓股数 <small>整百股</small></label>
+          <div class="input-wrap">
+            <input type="number" id="lumpShares" value="600" step="100" min="0">
+            <span class="unit">股</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="slider-row">
+        <input type="range" id="lumpSlider" min="0" max="5000" step="100" value="600" oninput="syncLumpFromSlider(this.value)">
+      </div>
+
+      <!-- 目标成本反推快捷工具 -->
+      <div class="reverse-box">
+        <div>
+          <strong>🎯 目标成本反推：</strong>想把均价压低到
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <input type="number" id="targetCostInput" value="6.200" step="0.01" min="0.01">
+          <span>元</span>
+          <button class="pill-btn active" onclick="solveTargetCost()" style="padding:4px 10px;font-size:11px;">自动计算股数</button>
+        </div>
+      </div>
+
+      <div class="metrics-grid">
+        <div class="metric-box highlight">
+          <div class="metric-label">一次性补仓后新成本</div>
+          <div class="metric-value" id="lNewCost">6.299 元</div>
+          <div class="metric-sub" id="lCostDrop">较原成本降 0.330 元/股</div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-label">所需补仓资金（含税费）</div>
+          <div class="metric-value" id="lTotalSpent">3,515.04 元</div>
+          <div class="metric-sub" id="lShareSummary">补仓 600 股 → 总计 1,400 股</div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-label">从补仓价回本所需涨幅</div>
+          <div class="metric-value text-red" id="lBreakevenPct">+7.67%</div>
+          <div class="metric-sub" id="lOriginalBe">原回本需涨 +13.32%</div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-label">单笔交易税费（含最低5元）</div>
+          <div class="metric-value" id="lFee">5.04 元</div>
+          <div class="metric-sub" id="lFeeImpact">均摊影响成本 +0.004 元/股</div>
+        </div>
+      </div>
+
+      <!-- 一次性补仓价格标尺 -->
+      <div class="ruler-wrap">
+        <div class="ruler-header">
+          <span>一次性补仓成本下移对比</span>
+          <span id="lRulerText">6.629 → 6.299 元</span>
+        </div>
+        <div class="ruler-track">
+          <div class="ruler-fill" id="lRulerFill" style="left: 15%; width: 55%;"></div>
+          <div class="marker" id="lMarkerBuy" style="left: 25%;">
+            <div class="marker-top" style="color:#2563eb;">补 <span id="lMBuyVal">5.85</span></div>
+            <div class="marker-dot" style="background:#2563eb;"></div>
+            <div class="marker-bottom">补仓价</div>
+          </div>
+          <div class="marker" id="lMarkerNew" style="left: 55%;">
+            <div class="marker-top" style="color:#16a34a;">新 <span id="lMNewVal">6.299</span></div>
+            <div class="marker-dot" style="background:#16a34a;"></div>
+            <div class="marker-bottom">新成本</div>
+          </div>
+          <div class="marker" id="lMarkerOld" style="left: 90%;">
+            <div class="marker-top" style="color:#dc2626;">原 <span id="lMOldVal">6.629</span></div>
+            <div class="marker-dot" style="background:#dc2626;"></div>
+            <div class="marker-bottom">原成本</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="note-box" id="lNoteBox">
+        💡 <strong>对比提示：</strong> 一次性补仓仅产生 1 笔佣金，若股价在补仓位直接反转，回本速度最快；若继续下跌，则无预留低位加仓子弹。
+      </div>
+    </div>
+  </div>
+
+  <!-- 模式三：日内做T降本（完整实现正T与倒T） -->
+  <div id="daytradeSection" class="hidden">
+    <div class="card">
+      <div class="card-title">
+        <span>2. 日内做T参数</span>
+        <div class="pill-group">
+          <button class="pill-btn active" id="btnZhengT" onclick="setTMode('zheng')">正T (先买后卖)</button>
+          <button class="pill-btn" id="btnDaoT" onclick="setTMode('dao')">倒T (先卖后买)</button>
+        </div>
+      </div>
+
+      <div class="t-flow-banner">
+        <div class="t-flow-steps" id="tFlowSteps">
+          <span class="step-badge step-buy">① 盘中低吸买入</span>
+          <span>→</span>
+          <span class="step-badge step-sell">② 冲高卖出原底仓</span>
+        </div>
+        <span id="tMaxSharesHint" style="color:var(--text-sub);font-weight:600;">可卖底仓上限: 800股</span>
+      </div>
+
+      <div class="grid-3" style="margin-bottom: 14px;" id="tInputsGrid">
+        <div class="field" id="tFirstField">
+          <label id="tFirstLabel">① 买入价 <small>低吸成交</small></label>
+          <div class="input-wrap">
+            <input type="number" id="tFirstPrice" value="5.75" step="0.01" min="0.01">
+            <span class="unit">元</span>
+          </div>
+        </div>
+        <div class="field" id="tSecondField">
+          <label id="tSecondLabel">② 卖出价 <small>高抛成交</small></label>
+          <div class="input-wrap">
+            <input type="number" id="tSecondPrice" value="5.95" step="0.01" min="0.01">
+            <span class="unit">元</span>
+          </div>
+        </div>
+        <div class="field">
+          <label>做T股数 <small id="tSharesSub">≥400股佳</small></label>
+          <div class="input-wrap">
+            <input type="number" id="tShares" value="400" step="100" min="100">
+            <span class="unit">股</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="metrics-grid">
+        <div class="metric-box highlight">
+          <div class="metric-label">做T后新持仓成本（股数不变）</div>
+          <div class="metric-value" id="tNewCost">6.543 元</div>
+          <div class="metric-sub" id="tCostChange">单次降低 0.086 元/股</div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-label">本次做T净盈亏（已扣税费）</div>
+          <div class="metric-value text-red" id="tNetProfit">+68.76 元</div>
+          <div class="metric-sub" id="tGrossSpread">毛差价 +80.00 元 (价差 +0.20)</div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-label">双边交易总税费</div>
+          <div class="metric-value" id="tTotalFees">11.24 元</div>
+          <div class="metric-sub" id="tFeeBreakdown">买 5.02 + 卖(含印花税) 6.21 元</div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-label">保本最小价差（覆盖税费）</div>
+          <div class="metric-value text-amber" id="tBreakevenSpread">0.028 元</div>
+          <div class="metric-sub" id="tBreakevenPct">需波动 +0.49% 覆盖成本</div>
+        </div>
+      </div>
+
+      <div class="note-box" id="tNoteBox">
+        💡 <strong>正T资金需求：</strong> 需额外准备约 <strong>2,305 元</strong> 可用现金先低位买入 400 股，冲高后再卖出原底仓（单日最多卖出 800 股）。
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  let currentRatio = [1, 2, 3];
+  let tierPrices = [5.85, 5.60, 5.36];
+  let tierShares = [100, 200, 300];
+  let tMode = 'zheng';
+
+  function getNum(id, fallback = 0) {
+    const val = parseFloat(document.getElementById(id).value);
+    return isNaN(val) ? fallback : val;
+  }
+
+  function calcBuyFee(amount) {
+    if (amount <= 0) return 0;
+    const commRate = getNum('commRate', 2.5) / 10000;
+    const transferRate = getNum('transferRate', 0.1) / 10000;
+    const min5 = document.getElementById('min5Check').checked;
+    let comm = amount * commRate;
+    if (min5 && comm < 5) comm = 5;
+    return comm + amount * transferRate;
+  }
+
+  function calcSellFee(amount) {
+    if (amount <= 0) return 0;
+    const commRate = getNum('commRate', 2.5) / 10000;
+    const stampRate = getNum('stampRate', 0.5) / 1000;
+    const transferRate = getNum('transferRate', 0.1) / 10000;
+    const min5 = document.getElementById('min5Check').checked;
+    let comm = amount * commRate;
+    if (min5 && comm < 5) comm = 5;
+    return comm + amount * stampRate + amount * transferRate;
+  }
+
+  function switchTab(tab) {
+    document.querySelectorAll('.mode-tab').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.tab === tab);
+    });
+    document.getElementById('pyramidSection').classList.toggle('hidden', tab !== 'pyramid');
+    document.getElementById('lumpsumSection').classList.toggle('hidden', tab !== 'lumpsum');
+    document.getElementById('daytradeSection').classList.toggle('hidden', tab !== 'daytrade');
+  }
+
+  /* ================= 模式一：金字塔补仓 ================= */
+  function setRatio(ratioStr, btnEl) {
+    currentRatio = ratioStr.split(',').map(Number);
+    document.getElementById('r1').value = currentRatio[0];
+    document.getElementById('r2').value = currentRatio[1];
+    document.getElementById('r3').value = currentRatio[2];
+    document.querySelectorAll('#ratioGroup .pill-btn').forEach(b => b.classList.remove('active'));
+    if (btnEl) btnEl.classList.add('active');
+    autoAllocateShares();
+    renderPyramid();
+  }
+
+  function applyCustomRatio() {
+    const r1 = Math.max(1, parseInt(document.getElementById('r1').value, 10) || 1);
+    const r2 = Math.max(1, parseInt(document.getElementById('r2').value, 10) || 1);
+    const r3 = Math.max(1, parseInt(document.getElementById('r3').value, 10) || 1);
+    currentRatio = [r1, r2, r3];
+    document.querySelectorAll('#ratioGroup .pill-btn').forEach(b => b.classList.remove('active'));
+    autoAllocateShares();
+    renderPyramid();
+  }
+
+  function resetPyramidPrices() {
+    const startP = getNum('currentPrice', 5.85);
+    const drop = getNum('stepDrop', 4.3) / 100;
+    tierPrices = [0, 1, 2].map(i => +(startP * Math.pow(1 - drop, i)).toFixed(2));
+    autoAllocateShares();
+    renderPyramid();
+  }
+
+  function autoAllocateShares() {
+    const budget = getNum('totalBudget', 3600);
+    const unitCost = currentRatio.reduce((acc, w, idx) => acc + w * 100 * (tierPrices[idx] || 0), 0);
+
+    if (unitCost <= 0) {
+      tierShares = [0, 0, 0];
+      return;
+    }
+
+    let multiplier = Math.floor(budget / unitCost);
+    if (multiplier >= 1) {
+      tierShares = currentRatio.map(w => w * 100 * multiplier);
+    } else {
+      let rem = budget;
+      tierShares = [0, 0, 0];
+      const totalW = currentRatio.reduce((a, b) => a + b, 0);
+      for (let i = 0; i < 3; i++) {
+        const targetBudget = budget * (currentRatio[i] / totalW);
+        const lots = Math.floor(targetBudget / ((tierPrices[i] || 1) * 100));
+        const cost = lots * 100 * tierPrices[i];
+        if (cost <= rem) {
+          tierShares[i] = lots * 100;
+          rem -= cost;
+        }
+      }
+    }
+  }
+
+  function updateTierPrice(idx, val) {
+    const p = parseFloat(val);
+    if (!isNaN(p) && p > 0) {
+      tierPrices[idx] = p;
+      renderPyramid();
+    }
+  }
+
+  function updateTierShare(idx, val) {
+    const s = parseInt(val, 10);
+    if (!isNaN(s) && s >= 0) {
+      tierShares[idx] = s;
+      renderPyramid();
+    }
+  }
+
+  function renderPyramid() {
+    const baseCost = getNum('baseCost', 6.629);
+    const baseShares = getNum('baseShares', 800);
+    const currPrice = getNum('currentPrice', 5.85);
+    const budget = getNum('totalBudget', 3600);
+    const basePrincipal = baseCost * baseShares;
+    const floatPnl = currPrice * baseShares - basePrincipal;
+
+    document.getElementById('baseSummaryBadge').textContent =
+      `底仓: ${basePrincipal.toFixed(1)}元 · 浮亏: ${floatPnl.toFixed(1)}元`;
+
+    const tierNames = ['第一档', '第二档', '第三档'];
+    let cumShares = baseShares;
+    let cumCapital = basePrincipal;
+    let totalAddedShares = 0;
+    let totalSpentWithFee = 0;
+    let totalFees = 0;
+
+    let tbodyHtml = '';
+    for (let i = 0; i < 3; i++) {
+      const p = tierPrices[i];
+      const s = tierShares[i];
+      const rawAmt = p * s;
+      const fee = s > 0 ? calcBuyFee(rawAmt) : 0;
+      const amtWithFee = rawAmt + fee;
+
+      cumShares += s;
+      cumCapital += amtWithFee;
+      totalAddedShares += s;
+      totalSpentWithFee += amtWithFee;
+      totalFees += fee;
+
+      const newCost = cumShares > 0 ? cumCapital / cumShares : 0;
+      const dropFromCurr = currPrice > 0 ? ((p - currPrice) / currPrice * 100) : 0;
+      const breakevenGain = p > 0 ? ((newCost - p) / p * 100) : 0;
+
+      tbodyHtml += `
+        <tr>
+          <td><span class="tier-tag">${tierNames[i]}</span></td>
+          <td><input class="table-input" type="number" step="0.01" value="${p.toFixed(2)}" onchange="updateTierPrice(${i}, this.value)"></td>
+          <td>${dropFromCurr === 0 ? '0%' : dropFromCurr.toFixed(1) + '%'}</td>
+          <td><input class="table-input" type="number" step="100" value="${s}" onchange="updateTierShare(${i}, this.value)"></td>
+          <td>${amtWithFee.toFixed(0)}元</td>
+          <td>${cumShares}</td>
+          <td style="font-weight:700; color:#2563eb;">${newCost.toFixed(3)}</td>
+          <td class="text-red">+${Math.max(0, breakevenGain).toFixed(1)}%</td>
+        </tr>
+      `;
+    }
+
+    const finalCost = cumShares > 0 ? cumCapital / cumShares : baseCost;
+    const remainingCash = budget - totalSpentWithFee;
+    const costDiff = baseCost - finalCost;
+    const lastPrice = tierPrices[2] || currPrice;
+    const beLast = lastPrice > 0 ? ((finalCost - lastPrice) / lastPrice * 100) : 0;
+    const beCurr = currPrice > 0 ? ((finalCost - currPrice) / currPrice * 100) : 0;
+    const feeImpact = cumShares > 0 ? (totalFees / cumShares) : 0;
+
+    tbodyHtml += `
+      <tr class="total-row">
+        <td>合计</td>
+        <td>均${totalAddedShares > 0 ? ((totalSpentWithFee - totalFees) / totalAddedShares).toFixed(2) : '-'}</td>
+        <td>—</td>
+        <td>+${totalAddedShares}</td>
+        <td>${totalSpentWithFee.toFixed(0)}元</td>
+        <td>${cumShares}</td>
+        <td style="color:#16a34a;">${finalCost.toFixed(3)}</td>
+        <td class="text-red">+${Math.max(0, beLast).toFixed(1)}%</td>
+      </tr>
+    `;
+
+    document.getElementById('tierTableBody').innerHTML = tbodyHtml;
+
+    document.getElementById('pFinalCost').textContent = `${finalCost.toFixed(3)} 元`;
+    document.getElementById('pCostDrop').textContent =
+      costDiff >= 0 ? `较原成本降 ${costDiff.toFixed(3)} 元/股` : `较原成本升 ${Math.abs(costDiff).toFixed(3)} 元/股`;
+
+    document.getElementById('pTotalShares').textContent = `${totalAddedShares} / ${cumShares} 股`;
+    const remEl = document.getElementById('pBudgetUsed');
+    if (remainingCash >= 0) {
+      remEl.innerHTML = `已用 ${totalSpentWithFee.toFixed(0)} 元 · <span class="text-green">剩 ${remainingCash.toFixed(0)} 元</span>`;
+    } else {
+      remEl.innerHTML = `已用 ${totalSpentWithFee.toFixed(0)} 元 · <span class="text-red">超 ${Math.abs(remainingCash).toFixed(0)} 元</span>`;
+    }
+
+    document.getElementById('pBreakevenLast').textContent = `+${Math.max(0, beLast).toFixed(2)}%`;
+    document.getElementById('pBreakevenCurr').textContent = `从现价(${currPrice.toFixed(2)})回本需涨 +${Math.max(0, beCurr).toFixed(2)}%`;
+
+    document.getElementById('pTotalFee').textContent = `${totalFees.toFixed(2)} 元`;
+    document.getElementById('pFeeImpact').textContent = `均摊影响成本 +${feeImpact.toFixed(3)} 元/股`;
+
+    updateRuler(currPrice, finalCost, baseCost, 'markerCurr', 'markerNew', 'markerOld', 'mCurrVal', 'mNewVal', 'mOldVal', 'rulerFill', 'rulerStatusText');
+  }
+
+  /* ================= 模式二：一次性补仓 ================= */
+  function setLumpMultiplier(mult) {
+    const baseShares = getNum('baseShares', 800);
+    const targetShares = Math.max(100, baseShares * mult);
+    document.getElementById('lumpShares').value = targetShares;
+    document.getElementById('lumpSlider').value = Math.min(5000, targetShares);
+    renderLumpSum();
+  }
+
+  function setLumpBudgetMax() {
+    const budget = getNum('totalBudget', 3600);
+    const price = getNum('lumpPrice', 5.85);
+    if (price <= 0) return;
+    let lots = Math.floor(budget / (price * 100));
+    while (lots > 0 && (lots * 100 * price + calcBuyFee(lots * 100 * price)) > budget) {
+      lots--;
+    }
+    const shares = Math.max(100, lots * 100);
+    document.getElementById('lumpShares').value = shares;
+    document.getElementById('lumpSlider').value = Math.min(5000, shares);
+    renderLumpSum();
+  }
+
+  function syncLumpFromSlider(val) {
+    document.getElementById('lumpShares').value = val;
+    renderLumpSum();
+  }
+
+  function solveTargetCost() {
+    const baseCost = getNum('baseCost', 6.629);
+    const baseShares = getNum('baseShares', 800);
+    const buyPrice = getNum('lumpPrice', 5.85);
+    const targetCost = getNum('targetCostInput', 6.20);
+
+    if (baseCost <= buyPrice) {
+      alert('当前补仓价已高于或等于原持仓成本，无法通过补仓降低成本。');
+      return;
+    }
+    if (targetCost <= buyPrice || targetCost >= baseCost) {
+      alert(`目标成本必须介于补仓价 (${buyPrice.toFixed(2)}) 与原成本 (${baseCost.toFixed(3)}) 之间。`);
+      return;
+    }
+
+    const rawNeeded = baseShares * (baseCost - targetCost) / (targetCost - buyPrice);
+    const roundedShares = Math.max(100, Math.round(rawNeeded / 100) * 100);
+    document.getElementById('lumpShares').value = roundedShares;
+    document.getElementById('lumpSlider').value = Math.min(5000, roundedShares);
+    renderLumpSum();
+  }
+
+  function renderLumpSum() {
+    const baseCost = getNum('baseCost', 6.629);
+    const baseShares = getNum('baseShares', 800);
+    const buyPrice = getNum('lumpPrice', 5.85);
+    const addShares = getNum('lumpShares', 600);
+
+    const basePrincipal = baseCost * baseShares;
+    const rawAddAmt = buyPrice * addShares;
+    const fee = addShares > 0 ? calcBuyFee(rawAddAmt) : 0;
+    const totalAddAmt = rawAddAmt + fee;
+
+    const totalShares = baseShares + addShares;
+    const newCost = totalShares > 0 ? (basePrincipal + totalAddAmt) / totalShares : baseCost;
+    const costDrop = baseCost - newCost;
+
+    const beGain = buyPrice > 0 ? ((newCost - buyPrice) / buyPrice * 100) : 0;
+    const origBeGain = buyPrice > 0 ? ((baseCost - buyPrice) / buyPrice * 100) : 0;
+    const feeImpact = totalShares > 0 ? (fee / totalShares) : 0;
+
+    document.getElementById('lNewCost').textContent = `${newCost.toFixed(3)} 元`;
+    document.getElementById('lCostDrop').textContent =
+      costDrop >= 0 ? `较原成本降 ${costDrop.toFixed(3)} 元/股` : `较原成本升 ${Math.abs(costDrop).toFixed(3)} 元/股`;
+
+    document.getElementById('lTotalSpent').textContent = `${totalAddAmt.toFixed(2)} 元`;
+    document.getElementById('lShareSummary').textContent = `补仓 ${addShares} 股 → 总计 ${totalShares} 股`;
+
+    document.getElementById('lBreakevenPct').textContent = `+${Math.max(0, beGain).toFixed(2)}%`;
+    document.getElementById('lOriginalBe').textContent = `原回本需涨 +${Math.max(0, origBeGain).toFixed(2)}%`;
+
+    document.getElementById('lFee').textContent = `${fee.toFixed(2)} 元`;
+    document.getElementById('lFeeImpact').textContent = `均摊影响成本 +${feeImpact.toFixed(3)} 元/股`;
+
+    updateRuler(buyPrice, newCost, baseCost, 'lMarkerBuy', 'lMarkerNew', 'lMarkerOld', 'lMBuyVal', 'lMNewVal', 'lMOldVal', 'lRulerFill', 'lRulerText');
+  }
+
+  /* 通用标尺更新函数 */
+  function updateRuler(currP, newC, oldC, idCurr, idNew, idOld, valCurr, valNew, valOld, fillId, textId) {
+    const prices = [currP, newC, oldC].filter(v => v > 0);
+    const minP = Math.min(...prices) * 0.96;
+    const maxP = Math.max(...prices) * 1.03;
+    const span = Math.max(0.01, maxP - minP);
+
+    const pos = p => Math.min(92, Math.max(8, ((p - minP) / span) * 100));
+    const pCurr = pos(currP);
+    const pNew = pos(newC);
+    const pOld = pos(oldC);
+
+    document.getElementById(idCurr).style.left = pCurr + '%';
+    document.getElementById(idNew).style.left = pNew + '%';
+    document.getElementById(idOld).style.left = pOld + '%';
+
+    document.getElementById(valCurr).textContent = currP.toFixed(2);
+    document.getElementById(valNew).textContent = newC.toFixed(3);
+    document.getElementById(valOld).textContent = oldC.toFixed(3);
+
+    const leftFill = Math.min(pCurr, pNew);
+    const widthFill = Math.abs(pNew - pCurr);
+    document.getElementById(fillId).style.left = leftFill + '%';
+    document.getElementById(fillId).style.width = widthFill + '%';
+
+    document.getElementById(textId).textContent =
+      `${oldC.toFixed(3)} → ${newC.toFixed(3)} 元 (-${(oldC - newC).toFixed(3)})`;
+  }
+
+  /* ================= 模式三：日内做T（正T / 倒T） ================= */
+  function setTMode(mode) {
+    if (tMode === mode) return;
+    tMode = mode;
+    document.getElementById('btnZhengT').classList.toggle('active', mode === 'zheng');
+    document.getElementById('btnDaoT').classList.toggle('active', mode === 'dao');
+
+    const currP = getNum('currentPrice', 5.85);
+    const flowEl = document.getElementById('tFlowSteps');
+    const firstLabel = document.getElementById('tFirstLabel');
+    const secondLabel = document.getElementById('tSecondLabel');
+
+    if (mode === 'zheng') {
+      flowEl.innerHTML = `
+        <span class="step-badge step-buy">① 盘中低吸买入</span>
+        <span>→</span>
+        <span class="step-badge step-sell">② 冲高卖出原底仓</span>
+      `;
+      firstLabel.innerHTML = `① 买入价 <small>先低吸</small>`;
+      secondLabel.innerHTML = `② 卖出价 <small>后高抛</small>`;
+      document.getElementById('tFirstPrice').value = +(currP - 0.10).toFixed(2);
+      document.getElementById('tSecondPrice').value = +(currP + 0.10).toFixed(2);
+    } else {
+      flowEl.innerHTML = `
+        <span class="step-badge step-sell">① 开盘冲高先卖出</span>
+        <span>→</span>
+        <span class="step-badge step-buy">② 回落低位再接回</span>
+      `;
+      firstLabel.innerHTML = `① 卖出价 <small>先高抛</small>`;
+      secondLabel.innerHTML = `② 买回价 <small>后低吸</small>`;
+      document.getElementById('tFirstPrice').value = +(currP + 0.10).toFixed(2);
+      document.getElementById('tSecondPrice').value = +(currP - 0.10).toFixed(2);
+    }
+
+    renderDayTrade();
+  }
+
+  function renderDayTrade() {
+    const baseCost = getNum('baseCost', 6.629);
+    const baseShares = getNum('baseShares', 800);
+    const p1 = getNum('tFirstPrice', 5.75);
+    const p2 = getNum('tSecondPrice', 5.95);
+    const tShares = getNum('tShares', 400);
+
+    const buyP = tMode === 'zheng' ? p1 : p2;
+    const sellP = tMode === 'zheng' ? p2 : p1;
+
+    const buyAmt = buyP * tShares;
+    const sellAmt = sellP * tShares;
+    const bFee = calcBuyFee(buyAmt);
+    const sFee = calcSellFee(sellAmt);
+    const totalFee = bFee + sFee;
+
+    const grossProfit = (sellP - buyP) * tShares;
+    const netProfit = grossProfit - totalFee;
+
+    const newCost = baseShares > 0 ? ((baseCost * baseShares - netProfit) / baseShares) : baseCost;
+    const costDelta = baseCost - newCost;
+
+    const breakevenSpread = tShares > 0 ? (totalFee / tShares) : 0;
+    const refPrice = tMode === 'zheng' ? buyP : sellP;
+    const breakevenPct = refPrice > 0 ? (breakevenSpread / refPrice * 100) : 0;
+
+    const maxHint = document.getElementById('tMaxSharesHint');
+    if (baseShares <= 0) {
+      maxHint.innerHTML = `<span class="text-red">⚠️ 当前无底仓无法做T</span>`;
+    } else if (tShares > baseShares) {
+      maxHint.innerHTML = `<span class="text-red">⚠️ 超出可卖底仓(${baseShares}股)</span>`;
+    } else {
+      maxHint.innerHTML = `可卖底仓上限: ${baseShares}股`;
+    }
+
+    document.getElementById('tNewCost').textContent = `${newCost.toFixed(3)} 元`;
+    document.getElementById('tCostChange').textContent =
+      costDelta >= 0 ? `单次降低 ${costDelta.toFixed(3)} 元/股` : `亏损导致升高 ${Math.abs(costDelta).toFixed(3)} 元/股`;
+
+    const netEl = document.getElementById('tNetProfit');
+    netEl.textContent = `${netProfit >= 0 ? '+' : ''}${netProfit.toFixed(2)} 元`;
+    netEl.className = 'metric-value ' + (netProfit >= 0 ? 'text-red' : 'text-green');
+
+    document.getElementById('tGrossSpread').textContent =
+      `毛差价 ${grossProfit >= 0 ? '+' : ''}${grossProfit.toFixed(2)} 元 (价差 ${(sellP - buyP) >= 0 ? '+' : ''}${(sellP - buyP).toFixed(2)})`;
+
+    document.getElementById('tTotalFees').textContent = `${totalFee.toFixed(2)} 元`;
+    document.getElementById('tFeeBreakdown').textContent =
+      `买 ${bFee.toFixed(2)} + 卖(含税) ${sFee.toFixed(2)} 元`;
+
+    document.getElementById('tBreakevenSpread').textContent = `${breakevenSpread.toFixed(3)} 元`;
+    document.getElementById('tBreakevenPct').textContent =
+      `需波动 +${breakevenPct.toFixed(2)}% 覆盖成本`;
+
+    const noteEl = document.getElementById('tNoteBox');
+    if (tMode === 'zheng') {
+      noteEl.innerHTML = `💡 <strong>正T资金需求：</strong> 需额外准备约 <strong>${(buyAmt + bFee).toFixed(0)} 元</strong> 可用现金先低位买入 ${tShares} 股，冲高后再卖出原底仓（单日最多卖出 ${baseShares} 股）。`;
+    } else {
+      noteEl.innerHTML = `💡 <strong>倒T资金优势：</strong> <strong>无需额外现金</strong>！先卖出底仓 ${tShares} 股回笼 <strong>${(sellAmt - sFee).toFixed(0)} 元</strong>，回落后再用该笔资金低价接回（若尾盘未跌下来需防卖飞）。`;
+    }
+  }
+
+  // 事件监听绑定
+  ['baseCost', 'baseShares', 'currentPrice', 'commRate', 'min5Check', 'stampRate', 'transferRate'].forEach(id => {
+    document.getElementById(id).addEventListener('input', () => {
+      if (id === 'currentPrice') {
+        document.getElementById('lumpPrice').value = getNum('currentPrice', 5.85);
+        resetPyramidPrices();
+      } else {
+        renderPyramid();
+      }
+      renderLumpSum();
+      renderDayTrade();
+    });
+  });
+
+  ['totalBudget', 'stepDrop'].forEach(id => {
+    document.getElementById(id).addEventListener('input', () => {
+      if (id === 'stepDrop') {
+        resetPyramidPrices();
+      } else {
+        autoAllocateShares();
+        renderPyramid();
+      }
+    });
+  });
+
+  ['lumpPrice', 'lumpShares'].forEach(id => {
+    document.getElementById(id).addEventListener('input', () => {
+      if (id === 'lumpShares') {
+        document.getElementById('lumpSlider').value = Math.min(5000, getNum('lumpShares', 0));
+      }
+      renderLumpSum();
+    });
+  });
+
+  ['tFirstPrice', 'tSecondPrice', 'tShares'].forEach(id => {
+    document.getElementById(id).addEventListener('input', renderDayTrade);
+  });
+
+  // 初始化
+  resetPyramidPrices();
+  renderLumpSum();
+  renderDayTrade();
+</script>
+</body>
+</html>
